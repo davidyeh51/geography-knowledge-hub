@@ -1,0 +1,9 @@
+# 嚴禁提交任何金鑰、環境變數或暫存檔
+.env
+.env.*
+*.secret
+*access-keys*.txt
+*access-keys*.json
+__pycache__/
+.DS_Store
+Thumbs.db
