@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>地理學習知識庫｜Geography Learning Knowledge Hub</title>
-  <meta name="description" content="以麥肯錫結構化架構整理地理與人類文明知識：10 分鐘精華簡報、原創 SVG 圖解、跨書關鍵字檢索、團隊共學與 60 天輪替金鑰門禁。">
+  <meta name="description" content="以麥肯錫結構化架構整理地理與人類文明知識：10 分鐘精華簡報、原創 SVG 圖解、跨書關鍵字檢索與團隊共學。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
@@ -12,70 +12,9 @@
 </head>
 <body>
   <!-- ===================================================================== -->
-  <!-- 1. 60 天輪替存取金鑰登入門禁 (Access Key Gate)                           -->
+  <!-- 1. 主應用程式外殼 (Direct Access App Shell)                             -->
   <!-- ===================================================================== -->
-  <section id="gateView" class="gate-shell">
-    <div class="gate-backdrop" aria-hidden="true"></div>
-    <div class="gate-card">
-      <div class="gate-brand">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="42" height="42" fill="none">
-            <circle cx="24" cy="24" r="21" stroke="#D4A347" stroke-width="1.6"/>
-            <circle cx="24" cy="24" r="14" stroke="#D4A347" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.7"/>
-            <path d="M24 5 L27.8 20.2 L43 24 L27.8 27.8 L24 43 L20.2 27.8 L5 24 L20.2 20.2 Z" fill="#D4A347" fill-opacity="0.22" stroke="#D4A347" stroke-width="1.2"/>
-            <circle cx="24" cy="24" r="3" fill="#D4A347"/>
-          </svg>
-        </div>
-        <div>
-          <p class="gate-eyebrow">GEOGRAPHY LEARNING KNOWLEDGE HUB</p>
-          <h1 class="gate-title">地理學習知識庫</h1>
-        </div>
-      </div>
-
-      <p class="gate-desc">
-        專屬個人與團隊的麥肯錫結構化地理研究門戶。全站書籍簡報、搜尋索引與團隊筆記均受雲端 RLS 保護，請輸入有效之 <strong>60 天輪替存取金鑰</strong> 解鎖進入。
-      </p>
-
-      <form id="loginForm" class="gate-form" autocomplete="off">
-        <label class="field-label" for="accessKeyInput">存取金鑰（Access Key）</label>
-        <div class="key-input-wrap">
-          <input
-            id="accessKeyInput"
-            type="password"
-            class="key-input"
-            placeholder="請貼上 geo_ 開頭之 68 碼存取金鑰"
-            required
-            spellcheck="false"
-            autocomplete="off"
-          >
-          <button type="button" id="toggleKeyVisBtn" class="icon-btn-subtle" title="顯示／隱藏金鑰" aria-label="顯示或隱藏金鑰">👁</button>
-        </div>
-
-        <label class="checkbox-row">
-          <input type="checkbox" id="rememberKeyChk">
-          <span>在此信任裝置記住登入狀態（公用電腦請勿勾選）</span>
-        </label>
-
-        <div id="gateErrorBox" class="alert-box alert-error hidden" role="alert"></div>
-
-        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">
-          <span>驗證金鑰並進入知識庫</span>
-          <span aria-hidden="true">→</span>
-        </button>
-      </form>
-
-      <div class="gate-security-footer">
-        <div class="sec-pill"><span class="sec-dot"></span>SHA-256 雜湊驗證</div>
-        <div class="sec-pill"><span class="sec-dot"></span>60 天強制到期輪替</div>
-        <div class="sec-pill"><span class="sec-dot"></span>Supabase RLS 零內容外洩</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================================================================== -->
-  <!-- 2. 主應用程式外殼 (Protected App Shell)                                 -->
-  <!-- ===================================================================== -->
-  <div id="appShell" class="app-shell hidden">
+  <div id="appShell" class="app-shell">
     <!-- 頂部導覽列 -->
     <header class="topbar">
       <div class="topbar-inner">
@@ -98,28 +37,15 @@
         </button>
 
         <div class="topbar-actions">
-          <button type="button" id="keyStatusPill" class="key-status-pill" title="查看 60 天金鑰效期並自助輪替">
-            <span class="status-dot"></span>
-            <span id="keyStatusText">載入中...</span>
+          <button type="button" id="openExpandModalBtn" class="btn btn-ghost-light btn-sm">
+            ＋ 擴充新書
           </button>
-          <button type="button" id="openAdminConsoleBtn" class="btn btn-ghost-light btn-sm hidden">
-            ⚙ 金鑰與書庫管理
-          </button>
-          <button type="button" id="logoutBtn" class="btn btn-outline-light btn-sm">登出</button>
         </div>
       </div>
     </header>
 
-    <!-- 60 天即將到期提醒橫幅 -->
-    <div id="expiryBanner" class="expiry-banner hidden">
-      <div class="expiry-banner-inner">
-        <span id="expiryBannerText"></span>
-        <button type="button" id="bannerRotateBtn" class="btn btn-gold btn-xs">立即更換 60 天新金鑰 →</button>
-      </div>
-    </div>
-
     <!-- =================================================================== -->
-    <!-- 2A. 首頁門戶視圖 (Portal View)                                       -->
+    <!-- 1A. 首頁門戶視圖 (Portal View)                                       -->
     <!-- =================================================================== -->
     <main id="portalView" class="portal-view">
       <!-- Hero 橫幅 -->
@@ -174,8 +100,8 @@
               <span class="stat-label">團隊共學筆記</span>
             </div>
             <div class="stat-card stat-card--accent">
-              <span class="stat-value" id="statKeyDays">—</span>
-              <span class="stat-label">金鑰剩餘天數 / 60 天</span>
+              <span class="stat-value">4 大支柱</span>
+              <span class="stat-label">可擴充地理知識架構</span>
             </div>
           </div>
         </div>
@@ -199,7 +125,7 @@
           <div>
             <p class="section-kicker">EXTENSIBLE KNOWLEDGE ARCHITECTURE</p>
             <h2 class="section-title">四大地理學習支柱與書庫入口</h2>
-            <p class="section-lead">首頁預留四大學習主題框架，點選任一書籍即可進入 10 分鐘麥肯錫完整簡報；後續新增書籍透過管理後台免改程式碼直接掛載。</p>
+            <p class="section-lead">首頁預留四大學習主題框架，點選任一書籍即可進入 10 分鐘麥肯錫完整簡報；後續新增書籍透過右上角「＋ 擴充新書」免改程式碼直接掛載。</p>
           </div>
           <div class="pillar-tabs" id="pillarTabs" role="tablist">
             <button type="button" class="pillar-tab active" data-pillar="ALL">全部支柱</button>
@@ -210,14 +136,16 @@
           </div>
         </div>
 
-        <div id="booksGrid" class="books-grid"></div>
+        <div id="booksGrid" class="books-grid">
+          <p class="hint-text">正在從雲端知識庫載入書目與簡報...</p>
+        </div>
       </section>
 
       <!-- 團隊共學筆記與跨書反思區 -->
       <section class="section-wrap section-wrap--tinted" id="teamNotesSection">
         <div class="section-head">
           <div>
-            <p class="section-kicker">SUPABASE REALTIME CO-LEARNING</p>
+            <p class="section-kicker">SUPABASE CO-LEARNING</p>
             <h2 class="section-title">團隊共學筆記與實戰啟示</h2>
             <p class="section-lead">所有筆記安全儲存於 Supabase 資料庫，與簡報頁碼雙向聯動，協助團隊將地理思維落地至策略與管理決策。</p>
           </div>
@@ -241,18 +169,22 @@
                 </select>
               </div>
             </div>
-            <div class="form-row-inline">
-              <div style="max-width:140px;">
+            <div class="form-grid-2">
+              <div>
+                <label class="field-label" for="portalNoteAuthor">署名（選填）</label>
+                <input id="portalNoteAuthor" type="text" maxlength="40" class="form-control" placeholder="例如：David（預設：團隊成員）">
+              </div>
+              <div>
                 <label class="field-label" for="portalNoteSlide">對應頁碼（選填）</label>
                 <input id="portalNoteSlide" type="number" min="1" max="50" class="form-control" placeholder="例如 11">
               </div>
-              <div style="flex:1;">
-                <label class="field-label" for="portalNoteContent">筆記內容</label>
-                <textarea id="portalNoteContent" rows="3" class="form-control" maxlength="1200" placeholder="記錄這本書帶來的反直覺觀點、團隊討論提問或可落地的策略思考..." required></textarea>
-              </div>
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="field-label" for="portalNoteContent">筆記內容</label>
+              <textarea id="portalNoteContent" rows="3" class="form-control" maxlength="1200" placeholder="記錄這本書帶來的反直覺觀點、團隊討論提問或可落地的策略思考..." required></textarea>
             </div>
             <div class="composer-footer">
-              <span class="hint-text">自動署名目前登入之金鑰持有人</span>
+              <span class="hint-text">直接寫入 Supabase 雲端共學筆記庫</span>
               <button type="submit" class="btn btn-primary btn-sm">發布至團隊知識庫</button>
             </div>
           </form>
@@ -263,7 +195,7 @@
     </main>
 
     <!-- =================================================================== -->
-    <!-- 2B. 麥肯錫 10 分鐘簡報播放器視圖 (Deck Theatre View)                  -->
+    <!-- 1B. 麥肯錫 10 分鐘簡報播放器視圖 (Deck Theatre View)                  -->
     <!-- =================================================================== -->
     <section id="deckView" class="deck-view hidden">
       <div class="deck-toolbar">
@@ -307,6 +239,7 @@
             <button type="button" id="closeCommentsDrawerBtn" class="btn-icon-close">✕</button>
           </div>
           <form id="deckNoteForm" class="drawer-form">
+            <input id="deckNoteAuthor" type="text" maxlength="40" class="form-control form-control-sm" placeholder="署名（預設：團隊成員）">
             <select id="deckNoteCategory" class="form-control form-control-sm">
               <option value="insight">地理洞察</option>
               <option value="team_discussion">團隊討論</option>
@@ -348,7 +281,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 3. 全域跨書搜尋彈窗 (Ctrl + K)                                          -->
+  <!-- 2. 全域跨書搜尋彈窗 (Ctrl + K)                                          -->
   <!-- ===================================================================== -->
   <div id="searchModal" class="modal-backdrop hidden">
     <div class="modal-panel modal-panel--lg">
@@ -362,116 +295,18 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 4. 個人 60 天金鑰自助輪替彈窗 (所有登入成員皆可使用)                      -->
+  <!-- 3. 擴充新書彈窗 (JSON 匯入，免改程式碼)                                 -->
   <!-- ===================================================================== -->
-  <div id="selfRotateModal" class="modal-backdrop hidden">
-    <div class="modal-panel">
-      <div class="modal-head">
-        <div>
-          <p class="section-kicker">60-DAY KEY ROTATION POLICY</p>
-          <h3>我的存取金鑰狀態與 60 天輪替</h3>
-        </div>
-        <button type="button" id="closeSelfRotateBtn" class="btn-icon-close">✕</button>
-      </div>
-      <div class="modal-body">
-        <div id="selfKeyMetaBox" class="key-meta-box"></div>
-        <p class="modal-desc">
-          為確保知識庫資料安全，每把金鑰效期嚴格限定為 <strong>60 天</strong>，屆期後將自動鎖定。您隨時可以一鍵產生全新 60 天金鑰，舊金鑰將立即作廢且本裝置將自動切換至新金鑰。
-        </p>
-        <div id="selfRotateResultBox" class="new-key-reveal hidden"></div>
-        <div class="modal-actions">
-          <button type="button" id="confirmSelfRotateBtn" class="btn btn-primary">🔄 立即輪替並取得新 60 天金鑰</button>
-          <button type="button" id="cancelSelfRotateBtn" class="btn btn-outline">關閉</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- 5. 管理員中心：60 天金鑰管理・稽核日誌・擴充新書 JSON 匯入                -->
-  <!-- ===================================================================== -->
-  <div id="adminModal" class="modal-backdrop hidden">
+  <div id="expandModal" class="modal-backdrop hidden">
     <div class="modal-panel modal-panel--xl">
       <div class="modal-head">
         <div>
-          <p class="section-kicker">ADMINISTRATOR GOVERNANCE CONSOLE</p>
-          <h3>金鑰安全治理與書庫擴充中心</h3>
+          <p class="section-kicker">EXTENSIBLE BOOK LIBRARY</p>
+          <h3>擴充新書簡報（JSON 匯入）</h3>
         </div>
-        <button type="button" id="closeAdminModalBtn" class="btn-icon-close">✕</button>
+        <button type="button" id="closeExpandModalBtn" class="btn-icon-close">✕</button>
       </div>
-
-      <div class="admin-tabs">
-        <button type="button" class="admin-tab active" data-tab="keys">🔑 60 天金鑰管理</button>
-        <button type="button" class="admin-tab" data-tab="audit">📋 安全稽核日誌</button>
-        <button type="button" class="admin-tab" data-tab="expand">📚 擴充新書（JSON 匯入）</button>
-      </div>
-
-      <!-- Tab 1: 金鑰管理 -->
-      <div id="adminTabKeys" class="admin-tab-body">
-        <form id="issueKeyForm" class="issue-key-form">
-          <div class="issue-grid">
-            <div>
-              <label class="field-label" for="newKeyLabel">持有人／用途名稱</label>
-              <input id="newKeyLabel" type="text" class="form-control" maxlength="80" placeholder="例如：策略團隊成員 A" required>
-            </div>
-            <div>
-              <label class="field-label" for="newKeyAudience">使用對象</label>
-              <select id="newKeyAudience" class="form-control">
-                <option value="team">團隊成員 (Team)</option>
-                <option value="personal">個人專用 (Personal)</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="newKeyRole">權限角色</label>
-              <select id="newKeyRole" class="form-control">
-                <option value="reader">一般成員（閱讀、搜尋、共學筆記、自助輪替）</option>
-                <option value="admin">管理員（含發行／撤銷金鑰與擴充新書）</option>
-              </select>
-            </div>
-            <div class="issue-submit-col">
-              <button type="submit" class="btn btn-primary">＋ 發行 60 天新金鑰</button>
-            </div>
-          </div>
-        </form>
-
-        <div id="adminNewKeyReveal" class="new-key-reveal hidden"></div>
-
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>持有人／標籤</th>
-                <th>角色與對象</th>
-                <th>金鑰摘要</th>
-                <th>60 天效期狀態</th>
-                <th>最近使用 / 次數</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="adminKeysTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Tab 2: 安全稽核日誌 -->
-      <div id="adminTabAudit" class="admin-tab-body hidden">
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>時間（台灣時間）</th>
-                <th>操作者</th>
-                <th>事件類型</th>
-                <th>目標對象</th>
-              </tr>
-            </thead>
-            <tbody id="adminAuditTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Tab 3: 擴充新書匯入 -->
-      <div id="adminTabExpand" class="admin-tab-body hidden">
+      <div class="admin-tab-body">
         <p class="modal-desc">
           遵循本知識庫之麥肯錫簡報 JSON 格式（詳見倉庫 <code>docs/EXPANSION.md</code>），貼上或上傳新書 JSON 即可直接發布至 Supabase，首頁書庫與跨書關鍵字檢索立即自動生效。
         </p>
@@ -489,7 +324,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 6. 圖片／SVG 放大檢視燈箱 & Toast 通知                                  -->
+  <!-- 4. 圖片／SVG 放大檢視燈箱 & Toast 通知                                  -->
   <!-- ===================================================================== -->
   <div id="lightboxModal" class="modal-backdrop hidden">
     <div class="lightbox-panel">

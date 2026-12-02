@@ -1,13 +1,12 @@
 /* ==========================================================================
-   地理學習知識庫｜Frontend Application Controller
-   安全原則：前端僅保存公開 Edge Function URL，絕不含任何私鑰、密碼或明文書籍內容。
-   所有書籍簡報、搜尋索引、團隊筆記與金鑰治理均由 60 天輪替金鑰向後端驗證後動態下發。
+   地理學習知識庫｜Frontend Application Controller (Keyless Open Team Portal)
+   直接進入書庫首頁、跨書關鍵字搜尋 (Ctrl+K)、10 分鐘麥肯錫簡報與 Supabase 團隊共學筆記。
    ========================================================================== */
 (() => {
   'use strict';
 
   const API_URL = 'https://cowljafosekwvxithwjd.supabase.co/functions/v1/geo-knowledge-hub';
-  const STORAGE_KEY = 'GEO_KB_ACCESS_KEY_V1';
+  const AUTHOR_STORAGE_KEY = 'GEO_KB_AUTHOR_NAME_V1';
 
   const PILLAR_SLOTS = [
     {
@@ -40,21 +39,7 @@
     further_reading: '延伸閱讀',
   };
 
-  const EVENT_LABELS = {
-    login: '登入知識庫',
-    key_issue: '發行 60 天新金鑰',
-    key_rotate: '管理員輪替金鑰',
-    key_rotate_self: '成員自助輪替 60 天金鑰',
-    key_revoke: '撤銷存取金鑰',
-    note_create: '新增團隊筆記',
-    note_delete: '刪除團隊筆記',
-    deck_upsert: '發布／更新書籍簡報',
-  };
-
   const state = {
-    key: '',
-    remember: false,
-    member: null,
     catalog: [],
     allNotes: [],
     activePillar: 'ALL',
@@ -77,15 +62,6 @@
 
   const escRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  const fmtDate = (iso) => {
-    if (!iso) return '—';
-    try {
-      return new Date(iso).toLocaleDateString('zh-TW', {
-        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
-      });
-    } catch { return String(iso); }
-  };
-
   const fmtDateTime = (iso) => {
     if (!iso) return '—';
     try {
@@ -106,113 +82,38 @@
     showToast._t = setTimeout(() => el.classList.add('hidden'), 3800);
   }
 
-  function loadStoredKey() {
-    const s = sessionStorage.getItem(STORAGE_KEY);
-    if (s) { state.remember = false; return s; }
-    const l = localStorage.getItem(STORAGE_KEY);
-    if (l) { state.remember = true; return l; }
-    return '';
-  }
-
-  function saveStoredKey(key, remember) {
-    state.key = key || '';
-    state.remember = Boolean(remember);
-    sessionStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(STORAGE_KEY);
-    if (!key) return;
-    if (remember) localStorage.setItem(STORAGE_KEY, key);
-    else sessionStorage.setItem(STORAGE_KEY, key);
-  }
-
-  async function api(payload, keyOverride = null) {
-    const token = keyOverride || state.key;
+  async function api(payload) {
     const resp = await fetch(API_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const data = await resp.json().catch(() => ({ error: 'invalid_response' }));
     if (!resp.ok) {
-      const err = new Error(data.error || `http_${resp.status}`);
-      err.code = data.error || `http_${resp.status}`;
-      err.status = resp.status;
-      err.expired_at = data.expired_at;
-      throw err;
+      throw new Error(data.error || `http_${resp.status}`);
     }
     return data;
   }
 
-  function mapAuthError(err) {
-    if (err.code === 'expired') {
-      return `此存取金鑰已於 ${fmtDate(err.expired_at)} 超過 60 天效期並自動停用，請聯繫管理員更換新金鑰。`;
-    }
-    if (err.code === 'revoked') {
-      return '此存取金鑰已被撤銷或輪替作廢，請改用最新核發的金鑰登入。';
-    }
-    if (err.code === 'unauthorized') {
-      return '存取金鑰格式錯誤或無效，請確認完整貼上 geo_ 開頭之 68 碼金鑰。';
-    }
-    if (err.code === 'origin_denied') {
-      return '來源網域未授權，請透過官方 GitHub Pages 網址開啟本知識庫。';
-    }
-    return `連線或驗證失敗（${err.message || '請稍後再試'}）`;
+  function syncAuthorInputs(val) {
+    const clean = String(val || '').trim();
+    if (clean) localStorage.setItem(AUTHOR_STORAGE_KEY, clean);
+    if ($('portalNoteAuthor') && $('portalNoteAuthor').value !== clean) $('portalNoteAuthor').value = clean;
+    if ($('deckNoteAuthor') && $('deckNoteAuthor').value !== clean) $('deckNoteAuthor').value = clean;
   }
 
-  /* ---------- Gate & Session Lifecycle ---------- */
-  function showGate(errorMsg = '') {
-    stopTimer();
-    $('appShell').classList.add('hidden');
-    $('gateView').classList.remove('hidden');
-    const box = $('gateErrorBox');
-    if (errorMsg) {
-      box.textContent = errorMsg;
-      box.classList.remove('hidden');
-    } else {
-      box.classList.add('hidden');
-    }
-  }
-
-  async function enterApp(key, remember, isExplicitLogin = false) {
-    const res = await api({ action: 'catalog', login: isExplicitLogin }, key);
-    saveStoredKey(key, remember);
-    state.member = res.member;
-    state.catalog = Array.isArray(res.decks) ? res.decks : [];
-    $('gateView').classList.add('hidden');
-    $('appShell').classList.remove('hidden');
-    renderMemberStatus();
-    renderPortalStats();
-    renderBooksGrid();
-    populateNoteDeckSelect();
-    loadAllNotes();
-    handleHashRoute();
-  }
-
-  function renderMemberStatus() {
-    const m = state.member;
-    if (!m) return;
-    const pill = $('keyStatusPill');
-    const roleTag = m.role === 'admin' ? '管理員' : '成員';
-    $('keyStatusText').textContent = `🔑 ${m.label}（${roleTag}）｜剩 ${m.days_remaining} 天`;
-    pill.classList.remove('is-warn', 'is-urgent');
-    if (m.status === 'urgent') pill.classList.add('is-urgent');
-    else if (m.status === 'due_soon') pill.classList.add('is-warn');
-
-    $('openAdminConsoleBtn').classList.toggle('hidden', m.role !== 'admin');
-    $('statKeyDays').textContent = `${m.days_remaining} 天`;
-
-    const banner = $('expiryBanner');
-    if (m.days_remaining <= 14) {
-      banner.classList.remove('hidden');
-      banner.classList.toggle('is-urgent', m.days_remaining <= 5);
-      $('expiryBannerText').textContent =
-        m.days_remaining <= 5
-          ? `⚠️ 緊急提醒：您的 60 天存取金鑰僅剩 ${m.days_remaining} 天到期（${fmtDate(m.expires_at)}），逾期將自動鎖定，請立即更換！`
-          : `🔔 60 天輪替提醒：您的存取金鑰將於 ${fmtDate(m.expires_at)} 到期（剩餘 ${m.days_remaining} 天），建議提前一鍵輪替。`;
-    } else {
-      banner.classList.add('hidden');
+  /* ---------- Initialization & Catalog ---------- */
+  async function loadCatalog() {
+    try {
+      const res = await api({ action: 'catalog' });
+      state.catalog = Array.isArray(res.decks) ? res.decks : [];
+      renderPortalStats();
+      renderBooksGrid();
+      populateNoteDeckSelect();
+      await loadAllNotes();
+      handleHashRoute();
+    } catch (err) {
+      $('booksGrid').innerHTML = `<div class="alert-box alert-error">載入知識庫失敗（${esc(err.message)}），請稍後重新整理。</div>`;
     }
   }
 
@@ -273,7 +174,6 @@
       `);
     });
 
-    // Show reserved extensible pillar slots when matching filter
     const slots = pillar === 'ALL'
       ? PILLAR_SLOTS
       : PILLAR_SLOTS.filter((s) => s.pillar === pillar);
@@ -294,9 +194,7 @@
           </ul>
           <div class="slot-footer">
             <span>免改前端碼 · JSON 一鍵匯入</span>
-            ${state.member?.role === 'admin'
-              ? `<button type="button" class="btn btn-outline btn-xs" data-open-expand="1">＋ 匯入新書</button>`
-              : `<span>即將收錄</span>`}
+            <button type="button" class="btn btn-outline btn-xs" data-open-expand="1">＋ 匯入新書</button>
           </div>
         </article>
       `);
@@ -326,7 +224,6 @@
           score += 1;
         });
 
-        // Extract clean snippet around first matched token
         const text = String(s.text || '');
         const firstIdx = text.toLowerCase().indexOf(tokens[0]);
         let snippet = '';
@@ -423,22 +320,19 @@
       return;
     }
     const deckMap = Object.fromEntries(state.catalog.map((d) => [d.id, d.title]));
-    list.innerHTML = state.allNotes.map((n) => {
-      const canDel = state.member?.role === 'admin' || state.member?.id === n.author_key_id;
-      return `
-        <article class="note-item">
-          <div class="note-item-head">
-            <span class="note-cat-badge">${esc(NOTE_CAT_LABELS[n.category] || n.category)}</span>
-            <span class="note-author">${esc(n.author_label)}</span>
-            <span class="hint-text">· ${esc(deckMap[n.deck_id] || n.deck_id)}${n.slide_no ? ` #P${String(n.slide_no).padStart(2, '0')}` : ''}</span>
-            <span class="note-time">${esc(fmtDateTime(n.created_at))}</span>
-            ${canDel ? `<button type="button" class="btn btn-danger-outline btn-xs" data-del-note="${esc(n.id)}">刪除</button>` : ''}
-          </div>
-          <p class="note-body">${esc(n.content)}</p>
-          ${n.slide_no ? `<button type="button" class="note-jump-btn" data-jump-deck="${esc(n.deck_id)}" data-jump-slide="${n.slide_no}">前往該頁簡報 #P${String(n.slide_no).padStart(2, '0')} →</button>` : ''}
-        </article>
-      `;
-    }).join('');
+    list.innerHTML = state.allNotes.map((n) => `
+      <article class="note-item">
+        <div class="note-item-head">
+          <span class="note-cat-badge">${esc(NOTE_CAT_LABELS[n.category] || n.category)}</span>
+          <span class="note-author">${esc(n.author_label)}</span>
+          <span class="hint-text">· ${esc(deckMap[n.deck_id] || n.deck_id)}${n.slide_no ? ` #P${String(n.slide_no).padStart(2, '0')}` : ''}</span>
+          <span class="note-time">${esc(fmtDateTime(n.created_at))}</span>
+          <button type="button" class="btn btn-danger-outline btn-xs" data-del-note="${esc(n.id)}">刪除</button>
+        </div>
+        <p class="note-body">${esc(n.content)}</p>
+        ${n.slide_no ? `<button type="button" class="note-jump-btn" data-jump-deck="${esc(n.deck_id)}" data-jump-slide="${n.slide_no}">前往該頁簡報 #P${String(n.slide_no).padStart(2, '0')} →</button>` : ''}
+      </article>
+    `).join('');
   }
 
   /* ---------- McKinsey 10-Min Deck Theatre ---------- */
@@ -608,7 +502,6 @@
       `;
     }
 
-    // Speaker Notes
     const segments = parseThreePartNotes(s.notes);
     $('speakerNotesBody').innerHTML = segments
       .map((seg) => `<div class="note-segment"><strong>${esc(seg.label)}</strong>${esc(seg.body)}</div>`)
@@ -631,14 +524,13 @@
     }
     list.innerHTML = ordered.map((n) => {
       const isHere = n.slide_no === curSlideNo;
-      const canDel = state.member?.role === 'admin' || state.member?.id === n.author_key_id;
       return `
         <div class="note-item" style="padding:11px 12px;${isHere ? 'border-color:var(--gold-500);background:#FFFDF7;' : ''}">
           <div class="note-item-head" style="margin-bottom:5px;">
             <span class="note-cat-badge">${esc(NOTE_CAT_LABELS[n.category] || n.category)}</span>
             ${n.slide_no ? `<span class="badge-mini">P${String(n.slide_no).padStart(2, '0')}</span>` : ''}
             <span class="note-author">${esc(n.author_label)}</span>
-            ${canDel ? `<button type="button" class="btn btn-danger-outline btn-xs" style="margin-left:auto;" data-del-note="${esc(n.id)}">刪</button>` : ''}
+            <button type="button" class="btn btn-danger-outline btn-xs" style="margin-left:auto;" data-del-note="${esc(n.id)}">刪</button>
           </div>
           <p class="note-body" style="font-size:13px;">${esc(n.content)}</p>
         </div>
@@ -691,126 +583,6 @@
     }
   }
 
-  /* ---------- Self 60-Day Key Rotation ---------- */
-  function openSelfRotateModal() {
-    const m = state.member;
-    if (!m) return;
-    $('selfKeyMetaBox').innerHTML = `
-      <div><span class="lbl">持有人標籤</span><strong>${esc(m.label)}</strong></div>
-      <div><span class="lbl">角色與對象</span><strong>${m.role === 'admin' ? '管理員' : '一般成員'} / ${m.audience === 'personal' ? '個人' : '團隊'}</strong></div>
-      <div><span class="lbl">目前金鑰摘要</span><strong style="font-family:var(--font-mono);">${esc(m.key_hint || 'geo_...')}</strong></div>
-      <div><span class="lbl">核發日期</span><strong>${esc(fmtDate(m.issued_at))}</strong></div>
-      <div><span class="lbl">60 天到期日</span><strong>${esc(fmtDate(m.expires_at))}</strong></div>
-      <div><span class="lbl">剩餘有效天數</span><strong>${m.days_remaining} / 60 天</strong></div>
-    `;
-    $('selfRotateResultBox').classList.add('hidden');
-    $('selfRotateResultBox').innerHTML = '';
-    $('confirmSelfRotateBtn').disabled = false;
-    $('selfRotateModal').classList.remove('hidden');
-  }
-
-  async function doSelfRotate() {
-    if (!confirm('確定要立即輪替您的存取金鑰？舊金鑰將立即失效，並核發全新 60 天有效金鑰。')) return;
-    const btn = $('confirmSelfRotateBtn');
-    btn.disabled = true;
-    try {
-      const res = await api({ action: 'keys.rotate_self' });
-      saveStoredKey(res.key, state.remember);
-      if (res.member) state.member = res.member;
-      renderMemberStatus();
-      openSelfRotateModal();
-      const box = $('selfRotateResultBox');
-      box.innerHTML = `
-        <div><strong>✅ 已完成 60 天金鑰輪替！</strong>舊金鑰已作廢，本裝置已自動切換至新金鑰，效期至 <strong>${esc(fmtDate(state.member?.expires_at))}</strong>。</div>
-        <div style="margin-top:4px;">請務必立即複製並妥善保存（此金鑰僅顯示一次）：</div>
-        <div class="key-code-row">
-          <code>${esc(res.key)}</code>
-          <button type="button" class="btn btn-primary btn-xs" data-copy-text="${esc(res.key)}">複製新金鑰</button>
-        </div>
-      `;
-      box.classList.remove('hidden');
-      showToast('60 天金鑰輪替成功！請立即複製備份新金鑰。');
-    } catch (err) {
-      showToast('輪替失敗：' + err.message, true);
-      btn.disabled = false;
-    }
-  }
-
-  /* ---------- Admin Console (Keys, Audit, Book JSON Expansion) ---------- */
-  async function openAdminModal(initialTab = 'keys') {
-    if (state.member?.role !== 'admin') return;
-    $('adminModal').classList.remove('hidden');
-    switchAdminTab(initialTab);
-    await refreshAdminConsole();
-  }
-
-  function switchAdminTab(tabName) {
-    document.querySelectorAll('.admin-tab').forEach((b) =>
-      b.classList.toggle('active', b.dataset.tab === tabName));
-    $('adminTabKeys').classList.toggle('hidden', tabName !== 'keys');
-    $('adminTabAudit').classList.toggle('hidden', tabName !== 'audit');
-    $('adminTabExpand').classList.toggle('hidden', tabName !== 'expand');
-  }
-
-  async function refreshAdminConsole() {
-    try {
-      const res = await api({ action: 'keys.list' });
-      const statusMap = {
-        active: '使用中', due_soon: '即將到期', urgent: '緊急輪替', expired: '已逾 60 天', revoked: '已撤銷',
-      };
-      $('adminKeysTableBody').innerHTML = (res.keys || []).map((k) => {
-        const isAlive = !k.revoked_at;
-        const isSelf = k.id === state.member?.id;
-        return `
-          <tr>
-            <td><strong>${esc(k.label)}</strong>${isSelf ? ' <span class="badge-mini">目前登入</span>' : ''}</td>
-            <td>${k.role === 'admin' ? '管理員' : '團隊成員'} · ${k.audience === 'personal' ? '個人' : '團隊'}</td>
-            <td style="font-family:var(--font-mono);font-size:12px;">${esc(k.key_hint || '—')}</td>
-            <td>
-              <span class="status-badge status-${esc(k.status)}">${esc(statusMap[k.status] || k.status)}</span>
-              <div style="font-size:11.5px;color:var(--ink-500);margin-top:2px;">
-                ${k.revoked_at ? `撤銷於 ${fmtDate(k.revoked_at)}` : `剩 ${k.days_remaining} 天（至 ${fmtDate(k.expires_at)}）`}
-              </div>
-            </td>
-            <td style="font-size:12px;color:var(--ink-500);">
-              ${k.last_used_at ? fmtDateTime(k.last_used_at) : '尚未使用'}<br>共 ${k.usage_count || 0} 次
-            </td>
-            <td>
-              ${isAlive ? `
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline btn-xs" data-admin-rotate="${esc(k.id)}" data-label="${esc(k.label)}">輪替 +60天</button>
-                  <button type="button" class="btn btn-danger-outline btn-xs" data-admin-revoke="${esc(k.id)}" data-label="${esc(k.label)}">撤銷</button>
-                </div>` : '<span class="hint-text">—</span>'}
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      $('adminAuditTableBody').innerHTML = (res.logs || []).map((l) => `
-        <tr>
-          <td style="font-family:var(--font-mono);font-size:12px;">${esc(fmtDateTime(l.created_at))}</td>
-          <td><strong>${esc(l.actor_label)}</strong></td>
-          <td>${esc(EVENT_LABELS[l.event_type] || l.event_type)}</td>
-          <td>${esc(l.target_label || '—')}</td>
-        </tr>
-      `).join('');
-    } catch (err) {
-      showToast('讀取管理後台資料失敗：' + err.message, true);
-    }
-  }
-
-  function revealAdminKey(title, keyValue) {
-    const box = $('adminNewKeyReveal');
-    box.innerHTML = `
-      <div><strong>✅ ${esc(title)}</strong>（60 天有效，此明文金鑰僅顯示一次，請立即複製交付）：</div>
-      <div class="key-code-row">
-        <code>${esc(keyValue)}</code>
-        <button type="button" class="btn btn-primary btn-xs" data-copy-text="${esc(keyValue)}">複製金鑰</button>
-      </div>
-    `;
-    box.classList.remove('hidden');
-  }
-
   /* ---------- Hash Routing ---------- */
   function updateHash(h) {
     if (location.hash !== h) history.replaceState(null, '', h);
@@ -824,46 +596,11 @@
 
   /* ---------- Event Wiring ---------- */
   function bindEvents() {
-    $('toggleKeyVisBtn').addEventListener('click', () => {
-      const inp = $('accessKeyInput');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    });
-
-    $('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const key = $('accessKeyInput').value.trim();
-      const remember = $('rememberKeyChk').checked;
-      const btn = $('loginSubmitBtn');
-      const errBox = $('gateErrorBox');
-      errBox.classList.add('hidden');
-      btn.disabled = true;
-      try {
-        await enterApp(key, remember, true);
-        $('accessKeyInput').value = '';
-        showToast(`歡迎回來，${state.member?.label || ''}！`);
-      } catch (err) {
-        errBox.textContent = mapAuthError(err);
-        errBox.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    $('logoutBtn').addEventListener('click', () => {
-      saveStoredKey('', false);
-      state.member = null;
-      state.catalog = [];
-      state.currentDeck = null;
-      updateHash('#');
-      showGate('您已安全登出地理學習知識庫。');
-    });
-
     $('brandHomeBtn').addEventListener('click', () => {
       if (state.currentDeck) closeDeckToPortal();
       else window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // Portal search & chips
     $('portalSearchInput').addEventListener('input', (e) => handlePortalSearchInput(e.target.value));
     $('portalSearchClear').addEventListener('click', () => {
       $('portalSearchInput').value = '';
@@ -881,7 +618,6 @@
       $('portalSearchResultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // Ctrl+K Global Search Modal
     const openSearchModal = () => {
       $('searchModal').classList.remove('hidden');
       const inp = $('modalSearchInput');
@@ -897,7 +633,6 @@
       if (e.target.id === 'searchModal') $('searchModal').classList.add('hidden');
     });
 
-    // Pillar tabs
     $('pillarTabs').addEventListener('click', (e) => {
       const tab = e.target.closest('.pillar-tab');
       if (!tab) return;
@@ -907,18 +642,19 @@
       renderBooksGrid();
     });
 
-    // Portal Note Composer
     $('portalNoteForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const deck_id = $('portalNoteDeck').value;
       const category = $('portalNoteCategory').value;
       const slideVal = $('portalNoteSlide').value.trim();
+      const author_label = $('portalNoteAuthor').value.trim() || '團隊成員';
       const content = $('portalNoteContent').value.trim();
       if (!deck_id || !content) return;
+      syncAuthorInputs(author_label);
       try {
         await api({
           action: 'notes.create',
-          deck_id, category,
+          deck_id, category, author_label,
           slide_no: slideVal ? Number(slideVal) : null,
           content,
         });
@@ -931,7 +667,6 @@
       }
     });
 
-    // Deck Theatre controls
     $('backToPortalBtn').addEventListener('click', closeDeckToPortal);
     $('prevSlideBtn').addEventListener('click', () => {
       if (state.currentDeck && state.slideIdx > 0) { state.slideIdx -= 1; renderCurrentSlide(); }
@@ -966,15 +701,17 @@
     $('deckNoteForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!state.currentDeck) return;
+      const author_label = $('deckNoteAuthor').value.trim() || '團隊成員';
       const category = $('deckNoteCategory').value;
       const content = $('deckNoteContent').value.trim();
       if (!content) return;
+      syncAuthorInputs(author_label);
       try {
         const res = await api({
           action: 'notes.create',
           deck_id: state.currentDeck.id,
           slide_no: state.slideIdx + 1,
-          category, content,
+          author_label, category, content,
         });
         state.currentDeckNotes.unshift(res.note);
         $('deckNoteContent').value = '';
@@ -985,36 +722,12 @@
       }
     });
 
-    // Self-rotation & Admin Console
-    $('keyStatusPill').addEventListener('click', openSelfRotateModal);
-    $('bannerRotateBtn').addEventListener('click', openSelfRotateModal);
-    $('closeSelfRotateBtn').addEventListener('click', () => $('selfRotateModal').classList.add('hidden'));
-    $('cancelSelfRotateBtn').addEventListener('click', () => $('selfRotateModal').classList.add('hidden'));
-    $('confirmSelfRotateBtn').addEventListener('click', doSelfRotate);
-
-    $('openAdminConsoleBtn').addEventListener('click', () => openAdminModal('keys'));
-    $('closeAdminModalBtn').addEventListener('click', () => $('adminModal').classList.add('hidden'));
-    document.querySelectorAll('.admin-tab').forEach((b) =>
-      b.addEventListener('click', () => switchAdminTab(b.dataset.tab)));
-
-    $('issueKeyForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const label = $('newKeyLabel').value.trim();
-      const audience = $('newKeyAudience').value;
-      const role = $('newKeyRole').value;
-      if (!label) return;
-      try {
-        const res = await api({ action: 'keys.issue', label, audience, role });
-        $('newKeyLabel').value = '';
-        revealAdminKey(`已為「${label}」發行新金鑰`, res.key);
-        showToast(`已成功發行 60 天新金鑰：${label}`);
-        await refreshAdminConsole();
-      } catch (err) {
-        showToast('發行金鑰失敗：' + err.message, true);
-      }
+    $('openExpandModalBtn').addEventListener('click', () => $('expandModal').classList.remove('hidden'));
+    $('closeExpandModalBtn').addEventListener('click', () => $('expandModal').classList.add('hidden'));
+    $('expandModal').addEventListener('click', (e) => {
+      if (e.target.id === 'expandModal') $('expandModal').classList.add('hidden');
     });
 
-    // Expand New Book JSON
     $('deckJsonFileInput').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
@@ -1055,11 +768,7 @@
         fb.className = 'alert-box alert-ok';
         fb.textContent = `✅ 簡報「${res.upserted}」（共 ${res.slides} 頁）已發布至 Supabase 並同步至首頁書庫與關鍵字搜尋索引！`;
         fb.classList.remove('hidden');
-        const cat = await api({ action: 'catalog' });
-        state.catalog = cat.decks || [];
-        renderPortalStats();
-        renderBooksGrid();
-        populateNoteDeckSelect();
+        await loadCatalog();
       } catch (err) {
         fb.className = 'alert-box alert-error';
         fb.textContent = `發布失敗：${err.message}`;
@@ -1067,13 +776,11 @@
       }
     });
 
-    // Lightbox
     $('closeLightboxBtn').addEventListener('click', () => $('lightboxModal').classList.add('hidden'));
     $('lightboxModal').addEventListener('click', (e) => {
       if (e.target.id === 'lightboxModal') $('lightboxModal').classList.add('hidden');
     });
 
-    // Global delegated clicks
     document.body.addEventListener('click', async (e) => {
       const openDeckBtn = e.target.closest('[data-open-deck]');
       if (openDeckBtn) {
@@ -1095,13 +802,7 @@
       }
       const openExpandBtn = e.target.closest('[data-open-expand]');
       if (openExpandBtn) {
-        openAdminModal('expand');
-        return;
-      }
-      const copyBtn = e.target.closest('[data-copy-text]');
-      if (copyBtn) {
-        await navigator.clipboard?.writeText(copyBtn.dataset.copyText);
-        showToast('已複製金鑰至剪貼簿！');
+        $('expandModal').classList.remove('hidden');
         return;
       }
       const delNoteBtn = e.target.closest('[data-del-note]');
@@ -1118,39 +819,6 @@
           showToast('已刪除筆記。');
         } catch (err) {
           showToast('刪除失敗：' + err.message, true);
-        }
-        return;
-      }
-      const rotBtn = e.target.closest('[data-admin-rotate]');
-      if (rotBtn) {
-        const lbl = rotBtn.dataset.label;
-        if (!confirm(`確定要為「${lbl}」輪替 60 天新金鑰？舊金鑰將立即失效。`)) return;
-        try {
-          const res = await api({ action: 'keys.rotate', id: rotBtn.dataset.adminRotate });
-          if (res.self && res.key) {
-            saveStoredKey(res.key, state.remember);
-            const sess = await api({ action: 'session' });
-            state.member = sess.member;
-            renderMemberStatus();
-          }
-          revealAdminKey(`已為「${lbl}」完成 60 天輪替`, res.key);
-          showToast(`已完成「${lbl}」金鑰輪替！`);
-          await refreshAdminConsole();
-        } catch (err) {
-          showToast('輪替失敗：' + err.message, true);
-        }
-        return;
-      }
-      const revBtn = e.target.closest('[data-admin-revoke]');
-      if (revBtn) {
-        const lbl = revBtn.dataset.label;
-        if (!confirm(`確定要永久撤銷「${lbl}」的存取金鑰？`)) return;
-        try {
-          await api({ action: 'keys.revoke', id: revBtn.dataset.adminRevoke });
-          showToast(`已撤銷「${lbl}」金鑰。`);
-          await refreshAdminConsole();
-        } catch (err) {
-          showToast('撤銷失敗（若為最後一把有效管理員金鑰將無法撤銷）', true);
         }
         return;
       }
@@ -1172,15 +840,14 @@
       }
     });
 
-    // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (state.member) openSearchModal();
+        openSearchModal();
         return;
       }
       if (e.key === 'Escape') {
-        ['searchModal', 'slideOverviewModal', 'selfRotateModal', 'adminModal', 'lightboxModal']
+        ['searchModal', 'slideOverviewModal', 'expandModal', 'lightboxModal']
           .forEach((id) => $(id)?.classList.add('hidden'));
         return;
       }
@@ -1208,17 +875,11 @@
     });
   }
 
-  /* ---------- Bootstrap ---------- */
-  async function init() {
+  function init() {
     bindEvents();
-    const saved = loadStoredKey();
-    if (!saved) { showGate(); return; }
-    try {
-      await enterApp(saved, state.remember, false);
-    } catch (err) {
-      saveStoredKey('', false);
-      showGate(mapAuthError(err));
-    }
+    const savedAuthor = localStorage.getItem(AUTHOR_STORAGE_KEY) || '';
+    if (savedAuthor) syncAuthorInputs(savedAuthor);
+    loadCatalog();
   }
 
   init();
